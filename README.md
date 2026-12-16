@@ -28,15 +28,25 @@ For server operation workflows, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Install
 
-### One-line install from this fork
+### One-line install
 
-On Linux with 3x-ui 3.x, Git, Make, Go 1.25+ and sudo, run this from a directory that does not already contain `XuiFactor`. On a multi-server setup, run it only on the master.
+Run in Bash on Linux (amd64 or arm64) with 3x-ui 3.x already installed. Use root or a user with sudo access. On a multi-server setup, run this only on the master.
 
-```sh
-git clone --depth 1 --branch main https://github.com/OneLegChicken/XuiFactor.git && (cd XuiFactor && make build BUILD_DIR=. && sudo sh scripts/install.sh)
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh)
 ```
 
-This builds the latest `main` and leaves the source in `./XuiFactor`. On systemd hosts, the installer enables and starts `xui-factor.service` automatically.
+The [installer](install.sh) detects your CPU architecture, downloads the [upstream v0.7.0 release](https://github.com/PdYrust/XuiFactor/releases/tag/v0.7.0), verifies its SHA-256 checksum, and runs the packaged installer. It uses curl, tar, gzip and standard Linux utilities. No Git, Go or Make is required.
+
+On systemd hosts, the service starts automatically. Run `sudo factor doctor` to check the installation.
+
+### One-line uninstall
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) uninstall
+```
+
+This runs the installed uninstaller and keeps your configuration, backups and 3x-ui database.
 
 ### Release package
 
@@ -54,7 +64,9 @@ After installation, run XuiFactor with the short `factor` command, for example `
 
 On systemd hosts, install enables and starts `xui-factor.service` by default. Use `--no-start` or `--no-enable` only when another init workflow will run the daemon.
 
-Install from a local checkout:
+### Build from source
+
+Install from a local checkout with Go 1.25+ and Make:
 
 ```sh
 make build BUILD_DIR=.
@@ -181,10 +193,13 @@ Test single-user rules before bulk rules on production servers. With master and 
 
 ## Uninstall
 
+To uninstall locally without downloading the wrapper, run the installed script as root or with sudo.
+
 ```sh
-sudo ./scripts/uninstall.sh
-sudo ./scripts/uninstall.sh --purge
+sudo sh /usr/local/share/xui-factor/scripts/uninstall.sh
 ```
+
+To also remove the XuiFactor configuration, append `--purge` to the local command above when uninstalling.
 
 Uninstall does not remove `/etc/x-ui/x-ui.db` or touch a PostgreSQL panel database.
 
