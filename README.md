@@ -38,7 +38,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main
 
 The [installer](install.sh) detects your CPU architecture, downloads the [upstream v0.7.0 release](https://github.com/PdYrust/XuiFactor/releases/tag/v0.7.0), verifies its SHA-256 checksum, and runs the packaged installer. It uses curl, tar, gzip and standard Linux utilities. No Git, Go or Make is required.
 
-On systemd hosts, the service starts automatically. Run `sudo factor doctor` to check the installation.
+On systemd hosts, the service starts automatically. Check the installation with `sudo /usr/local/bin/xui-factor doctor` (omit `sudo` as root).
+
+If `factor --help` prints help for prime numbers, your shell is selecting the system utility. Use `/usr/local/bin/xui-factor --help` and replace `factor` with `/usr/local/bin/xui-factor` in the examples below. In Bash, run `hash -r` and then `type -a factor` to clear cached paths and see which command takes precedence.
 
 ### One-line uninstall
 
@@ -60,7 +62,7 @@ sudo ./scripts/install.sh
 
 Use the matching `linux_arm64` package on ARM64 hosts.
 
-After installation, run XuiFactor with the short `factor` command, for example `factor doctor`. The full `xui-factor` name works too. Numeric calls such as `factor 42` still reach the system `factor` command from coreutils.
+The installer normally creates `/usr/local/bin/factor` as a shortcut to `xui-factor`. When the shortcut takes precedence, numeric calls such as `factor 42` still reach the system utility.
 
 On systemd hosts, install enables and starts `xui-factor.service` by default. Use `--no-start` or `--no-enable` only when another init workflow will run the daemon.
 
