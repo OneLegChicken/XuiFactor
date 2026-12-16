@@ -28,6 +28,18 @@ For server operation workflows, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Install
 
+### One-line install from this fork
+
+On Linux with 3x-ui 3.x, Git, Make, Go 1.25+ and sudo, run this from a directory that does not already contain `XuiFactor`. On a multi-server setup, run it only on the master.
+
+```sh
+git clone --depth 1 --branch main https://github.com/OneLegChicken/XuiFactor.git && (cd XuiFactor && make build BUILD_DIR=. && sudo sh scripts/install.sh)
+```
+
+This builds the latest `main` and leaves the source in `./XuiFactor`. On systemd hosts, the installer enables and starts `xui-factor.service` automatically.
+
+### Release package
+
 Install from a release package:
 
 ```sh
@@ -45,8 +57,8 @@ On systemd hosts, install enables and starts `xui-factor.service` by default. Us
 Install from a local checkout:
 
 ```sh
-make build
-sudo ./scripts/install.sh
+make build BUILD_DIR=.
+sudo sh scripts/install.sh
 ```
 
 Defaults:
