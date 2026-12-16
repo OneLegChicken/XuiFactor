@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Only the shortcut below should affect the calling shell.
+bash -s -- "$@" <<'XUI_FACTOR_INSTALLER'
 set -euo pipefail
 
 die() { echo "XuiFactor: $*" >&2; exit 1; }
@@ -8,6 +10,22 @@ as_root() {
         "$@"
     else
         sudo -- "$@"
+    fi
+}
+
+configure_shortcut() {
+    local rc="$HOME/.bashrc"
+    local marker='# XuiFactor managed shortcut'
+    if [[ $1 == uninstall ]]; then
+        if [[ -f $rc ]] && grep -Fq "$marker" "$rc"; then
+            sed -i --follow-symlinks '/^if .*; fi # XuiFactor managed shortcut$/d' "$rc"
+        fi
+        return 0
+    fi
+    [[ /usr/local/bin/factor -ef /usr/local/bin/xui-factor ]] ||
+        die "Shortcut conflict at /usr/local/bin/factor. Use /usr/local/bin/xui-factor."
+    if [[ ! -f $rc ]] || ! grep -Fq "$marker" "$rc"; then
+        printf '\n%s\n' 'if [[ -x /usr/local/bin/factor && /usr/local/bin/factor -ef /usr/local/bin/xui-factor ]]; then alias factor=/usr/local/bin/factor; fi # XuiFactor managed shortcut' >> "$rc"
     fi
 }
 
@@ -21,6 +39,7 @@ main() {
             local script=/usr/local/share/xui-factor/scripts/uninstall.sh
             [[ -f $script ]] || die "No XuiFactor uninstaller found at $script."
             as_root sh "$script"
+            configure_shortcut uninstall
             return
             ;;
         install) ;;
@@ -52,6 +71,23 @@ main() {
     printf '%s  %s\n' "$digest" "$tmp/package.tar.gz" | sha256sum -c - || die "Archive verification failed."
     tar -xzf "$tmp/package.tar.gz" -C "$tmp"
     as_root sh "$tmp/$package/scripts/install.sh"
+    configure_shortcut install
 }
 
 main "$@"
+XUI_FACTOR_INSTALLER
+
+case $? in
+    0) ;;
+    *) return 1 2>/dev/null || exit 1 ;;
+esac
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+    if [[ ${1:-install} == uninstall ]]; then
+        if [[ ${BASH_ALIASES[factor]-} == /usr/local/bin/factor ]]; then
+            unalias factor
+        fi
+        hash -d factor 2>/dev/null || true
+    else
+        alias factor=/usr/local/bin/factor
+    fi
+fi

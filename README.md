@@ -33,22 +33,22 @@ For server operation workflows, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 Run in Bash on Linux (amd64 or arm64) with 3x-ui 3.x already installed. Use root or a user with sudo access. On a multi-server setup, run this only on the master.
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh)
+source <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) install
 ```
 
 The [installer](install.sh) detects your CPU architecture, downloads the [upstream v0.7.0 release](https://github.com/PdYrust/XuiFactor/releases/tag/v0.7.0), verifies its SHA-256 checksum, and runs the packaged installer. It uses curl, tar, gzip and standard Linux utilities. No Git, Go or Make is required.
 
-On systemd hosts, the service starts automatically. Check the installation with `sudo /usr/local/bin/xui-factor doctor` (omit `sudo` as root).
+On systemd hosts, the service starts automatically. Run `factor --help` or `factor doctor` as root. For commands requiring sudo, use `sudo /usr/local/bin/xui-factor doctor` because sudo does not expand Bash aliases.
 
-If `factor --help` prints help for prime numbers, your shell is selecting the system utility. Use `/usr/local/bin/xui-factor --help` and replace `factor` with `/usr/local/bin/xui-factor` in the examples below. In Bash, run `hash -r` and then `type -a factor` to clear cached paths and see which command takes precedence.
+Using `source` activates the `factor` alias in your current interactive Bash shell, even if it cached the system utility. The installer also adds a guarded alias to your `~/.bashrc` for future interactive Bash sessions that read it. Numeric calls like `factor 42` still use the system utility. If you installed an earlier version, run the one-line install again to enable the shortcut.
 
 ### One-line uninstall
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) uninstall
+source <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) uninstall
 ```
 
-This runs the installed uninstaller and keeps your configuration, backups and 3x-ui database.
+Run this as the same user who installed XuiFactor. It removes the managed shortcut from the current shell and `~/.bashrc`, and keeps your configuration, backups and 3x-ui database.
 
 ### Release package
 
