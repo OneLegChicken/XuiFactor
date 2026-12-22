@@ -108,7 +108,9 @@ def main():
         "api": {"tag": "api", "services": ["HandlerService", "StatsService", "RoutingService", "LoggerService"]},
         "inbounds": [{"tag": "api", "listen": HOST, "port": 62789, "protocol": "tunnel",
                       "settings": {"rewriteAddress": HOST}}],
-        "outbounds": [{"tag": "direct", "protocol": "freedom", "settings": {}},
+        "outbounds": [{"tag": "direct", "protocol": "freedom", "settings": {
+                          "finalRules": [{"action": "allow", "ip": ["127.0.0.1/32"]}]}
+                      },
                       {"tag": "blocked", "protocol": "blackhole"}],
         "routing": {"rules": [{"type": "field", "inboundTag": ["api"], "outboundTag": "api"},
                               {"type": "field", "ip": [HOST], "port": str(ORIGIN), "outboundTag": "direct"},
@@ -149,6 +151,7 @@ def main():
     factor("enable", *selector, "--factor", "2")
     baseline = counters()
     raw = transfer()
+    download = raw[1] - baseline[1]
     factor("tick")
     expected = tuple(2 * value - base for value, base in zip(raw, baseline))
     assert counters() == expected, (counters(), expected)
@@ -166,6 +169,16 @@ def main():
     unfactored = transfer()
     factor("tick")
     assert counters() == unfactored, "disabled rule still billed"
+    # Republish the policy while both the panel and backend stay up.
+    factor("enable", *selector, "--factor", "2")
+    factor("shim", "enable", "--no-restart")
+    time.sleep(2)  # Allow the policy watcher and backend relabel RPCs to complete.
+    baseline = counters()
+    charged = transfer()
+    assert charged[1] - baseline[1] == 2 * download, (baseline, charged, download)
+    factor("tick")
+    assert counters() == charged, "tick duplicated shim billing"
+    factor("disable", *selector)
     panel.terminate()
     panel.wait(timeout=20)
     client.terminate()
