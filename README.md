@@ -226,3 +226,19 @@ section starts Xray in passthrough mode without shim traffic factors. Restore
 the API configuration and restart the service. If a live relabel fails, the
 shim attempts to restore the previous user. If rollback also fails, check the
 affected inbound and resync users from the panel.
+
+## Live integration test
+
+CI and the manual release workflow both run
+[the panel test](.github/workflows/panel-e2e.yml). Release packaging waits for
+a passing result. The test verifies the SHA-256 digest of the 3x-ui 3.12.0
+Linux amd64 archive and uses its bundled Xray 26.11.9 for both ends of a
+VLESS connection. A fresh SQLite database and a loopback HTTP server run
+inside a disposable container with external networking disabled.
+
+The test checks the downloaded bytes, panel counters, a 2x rule, repeat
+ticks, audit records, disabling the rule, and live shim accounting after
+a panel restart. It starts the panel directly and uses the shim's
+`--no-restart` option. It does not exercise systemd, a production database,
+or a multi-node deployment. Run it from Actions by selecting CI and
+**Run workflow**. Do not run the container script on a live panel host.

@@ -165,8 +165,11 @@ def main():
     os.environ.update(XUI_BIN_FOLDER=str(SHIM), XUI_FACTOR_REAL_XRAY_BIN=str(XRAY))
     panel = start_panel()
     wait_for("shim and Xray", lambda: listening(SERVER) and listening(62789))
-    assert list(Path("/run/xui-factor").glob(".xray-config-*")), "shim did not rewrite config"
+    configs = list(Path("/run/xui-factor").glob(".xray-config-*"))
+    assert len(configs) == 1, "expected one active shim config"
+    baseline = counters()
     unfactored = transfer()
+    assert unfactored[1] - baseline[1] == download, "disabled rule changed download size"
     factor("tick")
     assert counters() == unfactored, "disabled rule still billed"
     # Republish the policy while both the panel and backend stay up.
@@ -179,6 +182,11 @@ def main():
     factor("tick")
     assert counters() == charged, "tick duplicated shim billing"
     factor("disable", *selector)
+    factor("shim", "enable", "--no-restart")
+    time.sleep(2)
+    restored = transfer()
+    assert restored[1] - charged[1] == download, "live disable did not restore 1x"
+    assert configs[0].exists(), "unexpected shim restart during policy changes"
     panel.terminate()
     panel.wait(timeout=20)
     client.terminate()
