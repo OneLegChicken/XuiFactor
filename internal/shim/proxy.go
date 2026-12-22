@@ -713,6 +713,9 @@ func (h *handlerProxy) AddInbound(ctx context.Context, raw *grpcpb.RawBytes) (*g
 }
 
 func (h *handlerProxy) AlterInbound(ctx context.Context, req *grpcpb.AlterInboundRequest) (*grpcpb.AlterInboundResponse, error) {
+	// Panel edits must not race with removal and rollback during a relabel.
+	h.p.reconcileMu.Lock()
+	defer h.p.reconcileMu.Unlock()
 	_, handlerBE, _, err := h.p.clients(ctx)
 	if err != nil {
 		return nil, err

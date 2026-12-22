@@ -597,10 +597,18 @@ func TestProxyLiveReconcileUsersOnPolicyReload(t *testing.T) {
 	// Verify RemoveUser ran BEFORE AddUser so Xray's VLESS/Trojan validator
 	// deletes the old credential entry first and never wipes the re-added user!
 	backend.mu.Lock()
-	defer backend.mu.Unlock()
+	order := append([]string(nil), backend.opOrder...)
+	backend.failAdds = 2
+	backend.mu.Unlock()
 	wantOrder := []string{"rem:" + wantShim, "add:ali@example.com"}
-	if len(backend.opOrder) != 2 || backend.opOrder[0] != wantOrder[0] || backend.opOrder[1] != wantOrder[1] {
-		t.Fatalf("opOrder = %q, want %q", backend.opOrder, wantOrder)
+	if len(order) != 2 || order[0] != wantOrder[0] || order[1] != wantOrder[1] {
+		t.Fatalf("opOrder = %q, want %q", order, wantOrder)
+	}
+
+	snap2.Generation = 5
+	proxy.Reload(snap2, nil)
+	if err := proxy.ReconcileBackendUsers(t.Context()); err == nil || !strings.Contains(err.Error(), "rollback failed") {
+		t.Fatalf("expected explicit rollback failure, got %v", err)
 	}
 }
 

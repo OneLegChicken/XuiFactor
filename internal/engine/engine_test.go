@@ -16,7 +16,7 @@ import (
 func TestEnableSelectsClientByInboundMembership(t *testing.T) {
 	ctx := context.Background()
 	inboundOne := int64(10)
-	inboundTwo := int64(11)
+	inboundTwo := int64(1<<32 + 11) // Preserve IDs wider than a 32-bit int.
 	svc, st, _ := newTestService(t, []testTraffic{
 		{id: 1, inboundID: inboundOne, email: "one@example.com", up: 100, down: 200},
 		{id: 2, inboundID: inboundTwo, email: "two@example.com", up: 400, down: 500},
