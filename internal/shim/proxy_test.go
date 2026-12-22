@@ -31,6 +31,7 @@ type fakeXrayBackend struct {
 	removedUsers map[string][]string
 	onAddInbound func(raw []byte)
 	opOrder      []string
+	failAdds     int
 }
 
 func newFakeXrayBackend() *fakeXrayBackend {
@@ -113,6 +114,10 @@ func (f *fakeXrayBackend) AlterInbound(_ context.Context, req *grpcpb.AlterInbou
 	if op := req.Operation; op != nil {
 		switch {
 		case strings.Contains(op.TypeUrl, "AddUserOperation"):
+			if f.failAdds > 0 {
+				f.failAdds--
+				return nil, status.Error(codes.Unavailable, "injected add failure")
+			}
 			var add grpcpb.AddUserOperation
 			if err := add.UnmarshalWire(op.Value); err == nil && add.UserEmail != "" {
 				f.opOrder = append(f.opOrder, "add:"+add.UserEmail)
@@ -538,6 +543,15 @@ func TestProxyLiveReconcileUsersOnPolicyReload(t *testing.T) {
 		},
 	}
 	proxy.Reload(snap2, nil)
+	backend.mu.Lock()
+	backend.failAdds = 1
+	backend.mu.Unlock()
+	if err := proxy.ReconcileBackendUsers(t.Context()); err == nil || !strings.Contains(err.Error(), "original user restored") {
+		t.Fatalf("expected reported rollback, got %v", err)
+	}
+	if got := getBackendEmails(); len(got) != 1 || got[0] != "ali@example.com" {
+		t.Fatalf("rollback lost original user: %q", got)
+	}
 	if err := proxy.ReconcileBackendUsers(context.Background()); err != nil {
 		t.Fatalf("ReconcileBackendUsers (1x -> 2x): %v", err)
 	}
@@ -587,5 +601,17 @@ func TestProxyLiveReconcileUsersOnPolicyReload(t *testing.T) {
 	wantOrder := []string{"rem:" + wantShim, "add:ali@example.com"}
 	if len(backend.opOrder) != 2 || backend.opOrder[0] != wantOrder[0] || backend.opOrder[1] != wantOrder[1] {
 		t.Fatalf("opOrder = %q, want %q", backend.opOrder, wantOrder)
+	}
+}
+
+func TestRejectNonLoopbackFrontend(t *testing.T) {
+	for _, addr := range []string{":0", "0.0.0.0:0", "[::]:0", "192.0.2.1:0", "localhost:0", "bad"} {
+		p, err := StartProxy(t.Context(), ProxyConfig{FrontendListen: addr, BackendAddress: "127.0.0.1:1"})
+		if p != nil {
+			_ = p.Close()
+		}
+		if err == nil || !strings.Contains(err.Error(), "loopback") {
+			t.Errorf("expected loopback rejection for %q, got %v", addr, err)
+		}
 	}
 }

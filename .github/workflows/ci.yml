@@ -74,7 +74,7 @@ jobs:
 
       - name: Resolve patched versions on Linux
         run: |
-          go get google.golang.org/grpc@v1.83.1 golang.org/x/net@v0.64.0
+          go get google.golang.org/grpc@v1.83.2 golang.org/x/net@v0.64.0
           go mod tidy
           git diff -- go.mod go.sum
       - name: Scan reachable vulnerabilities

@@ -387,3 +387,23 @@ var (
 	_ = insecure.NewCredentials
 	_ = encoding.GetCodec
 )
+
+func TestMissingAPIReportsDegradedHealth(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	for _, raw := range []string{"{}", "{\"api\":null}"} {
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var stderr bytes.Buffer
+		err := RunWrapper(t.Context(), WrapperConfig{
+			RealBinary: "/bin/true",
+			RuntimeDir: dir,
+			Args:       []string{"run", "-c", path},
+			Stderr:     &stderr,
+		})
+		if err != nil || !strings.Contains(stderr.String(), "shim_health=degraded reason=missing_api") {
+			t.Fatalf("passthrough: %v, stderr: %s", err, stderr.String())
+		}
+	}
+}
