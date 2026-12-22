@@ -36,6 +36,8 @@ type InboundTotal struct {
 }
 
 type Proxy struct {
+	reconcileMu sync.Mutex
+
 	cfg      ProxyConfig
 	frontLn  net.Listener
 	frontSrv *grpc.Server
@@ -127,8 +129,9 @@ func registerV2Aliases(srv *grpc.Server, rp *routerProxy) {
 }
 
 func StartProxy(_ context.Context, cfg ProxyConfig) (*Proxy, error) {
-	if strings.TrimSpace(cfg.FrontendListen) == "" {
-		return nil, errors.New("shim frontend listen address is required")
+	host, _, err := net.SplitHostPort(cfg.FrontendListen)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		return nil, errors.New("shim frontend requires a literal loopback IP and port")
 	}
 	if strings.TrimSpace(cfg.BackendAddress) == "" {
 		return nil, errors.New("shim backend address is required")
@@ -201,6 +204,12 @@ func (p *Proxy) clients(ctx context.Context) (grpcpb.StatsServiceClient, grpcpb.
 // takes effect immediately without restarting Xray. RemoveUser MUST run before
 // AddUser because Xray's VLESS/Trojan/VMess validators delete by credential.
 func (p *Proxy) ReconcileBackendUsers(ctx context.Context) error {
+	// Startup and policy changes can overlap.
+	p.reconcileMu.Lock()
+	defer p.reconcileMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	_, handlerBE, _, err := p.clients(ctx)
 	if err != nil {
 		return err
@@ -244,20 +253,32 @@ func (p *Proxy) ReconcileBackendUsers(ctx context.Context) error {
 			if wantEmail == u.Email {
 				continue
 			}
-			// Remove the old email BEFORE adding the new email!
-			// Xray's VLESS/Trojan/VMess validators index users by credential (UUID/key)
-			// and Del(oldEmail) deletes by credential — running Del AFTER Add would
-			// delete the newly added user's credential from the validator map!
-			if remAny, err := grpcpb.EncodeRemoveUserAny(u.Email); err != nil {
-				continue
-			} else if _, err := handlerBE.AlterInbound(ctx, &grpcpb.AlterInboundRequest{Tag: tag, Operation: remAny}); err != nil {
-				continue
-			}
-			addAny, err := grpcpb.EncodeAddUserWithAccountAny(wantEmail, u.Level, u.AccountType, u.AccountValue)
+			// Prepare both outcomes before changing the credential index.
+			add, err := grpcpb.EncodeAddUserWithAccountAny(wantEmail, u.Level, u.AccountType, u.AccountValue)
 			if err != nil {
-				continue
+				return fmt.Errorf("prepare user relabel: %w", err)
 			}
-			_, _ = handlerBE.AlterInbound(ctx, &grpcpb.AlterInboundRequest{Tag: tag, Operation: addAny})
+			restore, err := grpcpb.EncodeAddUserWithAccountAny(u.Email, u.Level, u.AccountType, u.AccountValue)
+			if err != nil {
+				return fmt.Errorf("prepare user rollback: %w", err)
+			}
+			remove, err := grpcpb.EncodeRemoveUserAny(u.Email)
+			if err != nil {
+				return fmt.Errorf("prepare user removal: %w", err)
+			}
+			if _, err := handlerBE.AlterInbound(ctx, &grpcpb.AlterInboundRequest{Tag: tag, Operation: remove}); err != nil {
+				return fmt.Errorf("remove old label on %q: %w", tag, err)
+			}
+			if _, err := handlerBE.AlterInbound(ctx, &grpcpb.AlterInboundRequest{Tag: tag, Operation: add}); err != nil {
+				// Give rollback a separate deadline if the original RPC timed out.
+				recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+				_, rollbackErr := handlerBE.AlterInbound(recovery, &grpcpb.AlterInboundRequest{Tag: tag, Operation: restore})
+				cancel()
+				if rollbackErr != nil {
+					return fmt.Errorf("relabel and rollback failed on %q: %w", tag, errors.Join(err, rollbackErr))
+				}
+				return fmt.Errorf("relabel failed on %q, original user restored: %w", tag, err)
+			}
 		}
 	}
 	return nil
@@ -692,6 +713,9 @@ func (h *handlerProxy) AddInbound(ctx context.Context, raw *grpcpb.RawBytes) (*g
 }
 
 func (h *handlerProxy) AlterInbound(ctx context.Context, req *grpcpb.AlterInboundRequest) (*grpcpb.AlterInboundResponse, error) {
+	// Panel edits must not race with removal and rollback during a relabel.
+	h.p.reconcileMu.Lock()
+	defer h.p.reconcileMu.Unlock()
 	_, handlerBE, _, err := h.p.clients(ctx)
 	if err != nil {
 		return nil, err

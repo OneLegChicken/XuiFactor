@@ -78,13 +78,13 @@ func (s *Service) Enable(ctx context.Context, req EnableRequest) (store.Rule, er
 			return store.ConflictError("active rule %d already targets traffic id %d", conflict.ID, client.ID)
 		}
 
-		ruleInboundID := 0
+		var ruleInboundID int64
 		if req.InboundID != nil {
-			ruleInboundID = int(*req.InboundID)
+			ruleInboundID = *req.InboundID
 		}
 		ruleID, err := tx.CreateRule(ctx, store.Rule{
 			Name:        strings.TrimSpace(req.Name),
-			InboundID:   int64(ruleInboundID),
+			InboundID:   ruleInboundID,
 			Email:       email,
 			FactorPPM:   factorPPM,
 			State:       store.StateActive,

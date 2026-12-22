@@ -177,6 +177,7 @@ func RunWrapper(ctx context.Context, cfg WrapperConfig) error {
 	rewritten, err := RewriteConfig(rawConfig, snap, backendListen)
 	if err != nil {
 		if errors.Is(err, ErrNoAPISection) {
+			fmt.Fprintln(cfg.Stderr, "WARNING shim_health=degraded reason=missing_api passthrough enabled, shim traffic factors inactive")
 			return runPassthrough(ctx, cfg)
 		}
 		return fmt.Errorf("rewrite xray config: %w", err)
@@ -234,23 +235,20 @@ func RunWrapper(ctx context.Context, cfg WrapperConfig) error {
 		childDone <- child.Wait()
 	}()
 
+	reconcile := func() {
+		reconcileCtx, cancel := context.WithTimeout(runCtx, 5*time.Second)
+		defer cancel()
+		if err := proxy.ReconcileBackendUsers(reconcileCtx); err != nil && runCtx.Err() == nil {
+			fmt.Fprintf(os.Stderr, "WARNING shim_health=degraded reason=reconciliation_failed: %v\n", err)
+		}
+	}
 	if pStore != nil {
 		go WatchPolicy(runCtx, pStore, 250*time.Millisecond, func(next PolicySnapshot) {
 			proxy.Reload(next, nil)
-			// Brief settle window so Xray opens its private backend gRPC port
-			// when policy changed right at boot, then live-relabel existing users.
-			reconcileCtx, cancel := context.WithTimeout(runCtx, 5*time.Second)
-			defer cancel()
-			_ = proxy.ReconcileBackendUsers(reconcileCtx)
+			reconcile()
 		})
 	}
-	// Also reconcile once right after Xray boots in case policy updated while
-	// Xray was starting up before WatchPolicy saw a second change.
-	go func() {
-		reconcileCtx, cancel := context.WithTimeout(runCtx, 5*time.Second)
-		defer cancel()
-		_ = proxy.ReconcileBackendUsers(reconcileCtx)
-	}()
+	go reconcile()
 
 	select {
 	case childErr := <-childDone:
