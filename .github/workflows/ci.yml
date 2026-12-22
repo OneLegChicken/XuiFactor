@@ -72,11 +72,6 @@ jobs:
         with:
           go-version: 'stable'
 
-      - name: Resolve patched versions on Linux
-        run: |
-          go get google.golang.org/grpc@v1.83.2 golang.org/x/net@v0.64.0
-          go mod tidy
-          git diff -- go.mod go.sum
       - name: Scan reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
@@ -102,3 +97,9 @@ jobs:
           build-mode: manual
       - run: go build ./...
       - uses: github/codeql-action/analyze@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+        with:
+          output: codeql-results
+      - name: Check CodeQL findings
+        run: |
+          jq -r '.runs[].results[] | [.ruleId, .locations[0].physicalLocation.artifactLocation.uri, .locations[0].physicalLocation.region.startLine] | @tsv' codeql-results/*.sarif
+          jq -e 'all(.runs[]; (.results | length) == 0)' codeql-results/*.sarif

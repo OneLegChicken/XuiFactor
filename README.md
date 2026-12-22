@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-111111"></a>
-  <img alt="Go 1.25+" src="https://img.shields.io/badge/go-1.25%2B-00ADD8">
+  <img alt="Go 1.26+" src="https://img.shields.io/badge/go-1.26%2B-00ADD8">
   <img alt="Status: stable" src="https://img.shields.io/badge/status-stable-111111">
   <a href="https://t.me/PdYrust"><img alt="Telegram channel" src="https://img.shields.io/badge/Telegram-%40PdYrust-229ED9?logo=telegram&logoColor=white"></a>
 </p>
@@ -68,7 +68,7 @@ On systemd hosts, install enables and starts `xui-factor.service` by default. Us
 
 ### Build from source
 
-Install from a local checkout with Go 1.25+ and Make:
+Install from a local checkout with Go 1.26+ and Make:
 
 ```sh
 make build BUILD_DIR=.
@@ -214,3 +214,15 @@ Channel: https://t.me/PdYrust
 ## License
 
 XuiFactor is licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE).
+
+## Shim security and monitoring
+
+Use a literal loopback address such as `127.0.0.1` or `[::1]` for the management API.
+The shim rejects non-loopback frontend binds. Local processes on the same host
+can still reach this API, so restrict access to the host.
+
+Monitor the service journal for `shim_health=degraded`. A missing or null API
+section starts Xray in passthrough mode without shim traffic factors. Restore
+the API configuration and restart the service. If a live relabel fails, the
+shim attempts to restore the previous user. If rollback also fails, check the
+affected inbound and resync users from the panel.
