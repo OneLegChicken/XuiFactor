@@ -45,7 +45,13 @@ permissions:
   contents: write
 
 jobs:
+  e2e:
+    uses: ./.github/workflows/panel-e2e.yml
+    permissions:
+      contents: read
+
   release:
+    needs: e2e
     name: Build Release
     runs-on: ubuntu-latest
 

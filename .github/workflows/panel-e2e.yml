@@ -1,0 +1,32 @@
+name: Real panel integration
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  panel:
+    name: 3x-ui and Xray
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 'stable'
+      - name: Build and verify panel distribution
+        run: |
+          CGO_ENABLED=0 make build
+          curl -fsSL --retry 3 --max-time 120 -o build/panel.tgz https://github.com/MHSanaei/3x-ui/releases/download/v3.12.0/x-ui-linux-amd64.tar.gz
+          echo '1ec662ba9339c97e827e8f6ddf6f3487421203dc95151bb587f68399416bafd2  build/panel.tgz' | sha256sum -c -
+      - name: Exercise local VLESS traffic and accounting
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/build/panel.tgz:/panel.tgz:ro" \
+            -v "$PWD/build/xui-factor:/usr/local/bin/factor:ro" \
+            -v "$PWD/scripts/panel_e2e.py:/test.py:ro" \
+            python:3.12-slim python -u /test.py
