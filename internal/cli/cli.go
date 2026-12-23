@@ -30,7 +30,7 @@ const (
 	displayName = "XuiFactor"
 
 	projectCreator    = "YrustPd"
-	projectRepository = "https://github.com/PdYrust/XuiFactor"
+	projectRepository = "https://github.com/OneLegChicken/XuiFactor"
 	projectChannel    = "https://t.me/PdYrust"
 )
 

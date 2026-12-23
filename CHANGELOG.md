@@ -2,6 +2,12 @@
 
 All notable changes to XuiFactor are documented in this file.
 
+## v0.7.1 - Stable
+
+- Corrected the fork installer and added an explicit update command.
+- Added native AMD64 and ARM64 upgrade tests using systemd, 3x-ui and Xray.
+- Updated CLI repository metadata to identify the fork.
+
 ## OneLegChicken fork — 2026-12-23
 
 - Hardened shim access, preserved 64-bit inbound IDs and added live traffic tests.

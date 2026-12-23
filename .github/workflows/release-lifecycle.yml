@@ -1,9 +1,10 @@
-name: Published release lifecycle
+name: Upgrade from v0.7.0
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'security/v0.7.1']
     paths:
+      - VERSION
       - README.md
       - install.sh
       - scripts/*e2e.py
@@ -13,8 +14,41 @@ permissions:
   contents: read
 
 jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+      - name: Build candidate or fetch published packages
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/security/v0.7.1 ]]; then
+            make package
+            python3 scripts/pin_installer.py
+          else
+            mkdir -p dist
+            for file in install.sh xui-factor_v0.7.1_linux_{amd64,arm64}.tar.gz{,.sha256}; do
+              curl -fsSL --retry 3 -o "dist/$file" "https://github.com/OneLegChicken/XuiFactor/releases/download/v0.7.1/$file"
+            done
+          fi
+          make verify-packages
+          sha256sum dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
   lifecycle:
-    name: Published v0.7.0 / ${{ matrix.arch }}
+    needs: packages
+    name: v0.7.0 to v0.7.1 / ${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +70,24 @@ jobs:
           curl -fsSL --retry 3 --max-time 150 -o panel.tgz https://github.com/MHSanaei/3x-ui/releases/download/v3.12.0/x-ui-linux-${{ matrix.arch }}.tar.gz
           echo '${{ matrix.digest }}  panel.tgz' | sha256sum -c -
           sudo install -m 600 panel.tgz /panel.tgz
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: packages
+          path: dist
       - name: Run README commands with systemd and a private panel network
         run: |
+          set -euo pipefail
+          cd dist
+          pkg=xui-factor_v0.7.1_linux_${{ matrix.arch }}
+          sha256sum -c "$pkg.tar.gz.sha256"
+          digest=$(tar xOzf "$pkg.tar.gz" "$pkg/xui-factor" | sha256sum | cut -d' ' -f1)
+          candidate=''
+          if [[ "$GITHUB_REF" == refs/heads/security/v0.7.1 ]]; then
+            candidate=$PWD
+            # Only the download location differs before publication.
+            sed -i "s|https://github.com/OneLegChicken/XuiFactor/releases/download/\$version/|file://$PWD/|" install.sh
+            grep -q 'file://' install.sh
+          fi
           bash -n install.sh
-          sudo env XUI_DISPOSABLE_RUNNER=yes unshare --net bash -ec 'ip link set lo up; python3 -u scripts/release_e2e.py'
+          cd ..
+          sudo env XUI_DISPOSABLE_RUNNER=yes XUI_TARGET_SHA256="$digest" XUI_CANDIDATE_DIR="$candidate" unshare --net bash -ec 'ip link set lo up; python3 -u scripts/release_e2e.py'

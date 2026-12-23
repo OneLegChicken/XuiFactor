@@ -33,7 +33,7 @@ func TestRunHelp(t *testing.T) {
 		"factor run",
 		"Project:",
 		"creator: YrustPd",
-		"repository: https://github.com/PdYrust/XuiFactor",
+		"repository: https://github.com/OneLegChicken/XuiFactor",
 		"channel: https://t.me/PdYrust",
 	} {
 		if !strings.Contains(output, want) {
@@ -85,7 +85,7 @@ func TestRunVersion(t *testing.T) {
 		"XuiFactor 1.2.3",
 		"commit: abc123",
 		"built: 2026-05-16T00:00:00Z",
-		"repository: https://github.com/PdYrust/XuiFactor",
+		"repository: https://github.com/OneLegChicken/XuiFactor",
 		"channel: https://t.me/PdYrust",
 	} {
 		if !strings.Contains(output, want) {
@@ -186,7 +186,7 @@ func TestDatabaseFlagSelectsSQLiteBackend(t *testing.T) {
 }
 
 func TestReleaseMetadata(t *testing.T) {
-	const release = "0.7.0"
+	const release = "0.7.1"
 	version := strings.TrimSpace(readRepoFile(t, "VERSION"))
 	if version != release {
 		t.Fatalf("expected VERSION to be %s, got %q", release, version)

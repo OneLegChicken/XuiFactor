@@ -20,13 +20,14 @@ EXPECTED = {
 README = (Path(__file__).resolve().parents[1] / "README.md").read_text()
 
 
-def service():
+def service(digest, version):
     for check in ("is-active", "is-enabled"):
         sp.run(["systemctl", check, "--quiet", UNIT.name], check=True)
     pid = int(sp.check_output(["systemctl", "show", "-p", "MainPID", "--value", UNIT.name]))
     assert pid and Path(f"/proc/{pid}/exe").samefile(BIN)
     assert LINK.samefile(BIN)
-    assert hashlib.sha256(BIN.read_bytes()).hexdigest() == EXPECTED[panel.ARCH]
+    assert hashlib.sha256(BIN.read_bytes()).hexdigest() == digest
+    assert version in panel.factor("version").splitlines()[0]
     return pid
 
 
@@ -36,9 +37,16 @@ def lifecycle(selector, list_inbounds):
     rc.write_text("# existing settings\n")
     marker = "# XuiFactor managed shortcut"
 
+    candidate = os.environ.get("XUI_CANDIDATE_DIR")
+
     def run(action):
         command, = re.findall(r"^xf_script=.*\) " + action + r" && unset xf_script$", README, re.M)
-        print("Testing README", action, flush=True)
+        if action == "install":
+            command = command.replace("https://github.com/OneLegChicken/XuiFactor/releases/download/v0.7.1/install.sh",
+                                      "https://raw.githubusercontent.com/OneLegChicken/XuiFactor/2aa23defe2f347fba6945667834183fe7850a003/install.sh")
+        elif candidate:
+            command = f'source "{candidate}/install.sh" {action}'
+        print("Testing", action, flush=True)
         # systemd runs the downloader on the host network. Panel and Xray
         # stay in their private loopback-only namespace throughout the test.
         check = "alias factor" if action != "uninstall" else "! alias factor 2>/dev/null"
@@ -50,7 +58,7 @@ def lifecycle(selector, list_inbounds):
 
     raw = panel.transfer()
     run("install")
-    pid = service()
+    pid = service(EXPECTED[panel.ARCH], "0.7.0")
     panel.factor("version")
     assert sp.check_output([LINK, "42"], text=True).strip() == "42: 2 3 7"
     saved = CONFIG.read_bytes() + b"\n"
@@ -60,7 +68,9 @@ def lifecycle(selector, list_inbounds):
     backup.write_text("keep")
     panel.factor("enable", *selector, "--factor", "2")
     run("update")
-    assert service() != pid and CONFIG.read_bytes() == saved
+    digest = os.environ["XUI_TARGET_SHA256"]
+    assert service(digest, "0.7.1") != pid and CONFIG.read_bytes() == saved
+    assert panel.counters() == raw and backup.read_text() == "keep"
     assert "state=active" in panel.factor("status")
     before = panel.counters()
     panel.transfer()
