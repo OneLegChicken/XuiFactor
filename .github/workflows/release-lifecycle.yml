@@ -7,6 +7,8 @@ on:
       - VERSION
       - README.md
       - install.sh
+      - scripts/installer.sh.in
+      - scripts/pin_installer.py
       - scripts/*e2e.py
       - .github/workflows/release-lifecycle.yml
 

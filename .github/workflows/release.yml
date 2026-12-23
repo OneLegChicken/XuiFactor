@@ -150,6 +150,9 @@ jobs:
       - name: Package
         run: make package VERSION="${RELEASE_VERSION}"
 
+      - name: Pin release installer
+        run: python3 scripts/pin_installer.py
+
       - name: Verify packages
         run: make verify-packages VERSION="${RELEASE_VERSION}"
 
@@ -171,5 +174,6 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
           draft: ${{ inputs.draft }}
           files: |
+            dist/install.sh
             dist/*.tar.gz
             dist/*.tar.gz.sha256
