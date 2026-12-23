@@ -16,6 +16,8 @@
   <a href="https://t.me/PdYrust"><img alt="Telegram channel" src="https://img.shields.io/badge/Telegram-%40PdYrust-229ED9?logo=telegram&logoColor=white"></a>
 </p>
 
+> **Modified by OneLegChicken on 2026-12-23.** This [AGPLv3](LICENSE) fork of [PdYrust/XuiFactor](https://github.com/PdYrust/XuiFactor) changes traffic accounting, reconciliation and release checks. See the [fork source](https://github.com/OneLegChicken/XuiFactor) and [changelog](CHANGELOG.md). The quick installer below downloads upstream v0.7.0.
+
 XuiFactor applies temporary traffic factors to 3x-ui client counters as a sidecar. It does not modify 3x-ui source code. Rule metadata is stored in the same database using `xui_factor_*` metadata tables, whether the panel runs on its SQLite file or a PostgreSQL database.
 
 **Requires 3x-ui 3.x** (tested against 3.12.0). Upgrade 3x-ui first and let the panel finish its boot migration before upgrading XuiFactor. On 3.x a client is identified by email and can be attached to several inbounds; inbound scoped commands resolve that membership through the panel's `clients` and `client_inbounds` tables.

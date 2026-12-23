@@ -141,6 +141,8 @@ jobs:
               : > dist/RELEASE-NOTES.md
               ;;
           esac
+          printf '\n\n[Corresponding source (AGPLv3)](%s/%s/archive/%s.zip)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)" >> dist/RELEASE-NOTES.md
 
       - name: Test
         run: make test

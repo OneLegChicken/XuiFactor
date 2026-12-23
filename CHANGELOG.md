@@ -2,6 +2,11 @@
 
 All notable changes to XuiFactor are documented in this file.
 
+## OneLegChicken fork — 2026-12-23
+
+- Hardened shim access, preserved 64-bit inbound IDs and added live traffic tests.
+- Added fork attribution and a matching source link to future release notes.
+
 ## v0.7.0 - Stable
 
 ### Added
