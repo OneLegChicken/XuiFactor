@@ -88,7 +88,7 @@ def transfer():
 
 
 def main(release_check=None):
-    if set(os.listdir("/sys/class/net")) != {"lo"} or (
+    if {name for _, name in socket.if_nameindex()} != {"lo"} or (
         release_check is None and not Path("/.dockerenv").exists()
     ):
         raise RuntimeError("Use a fresh isolated test environment with loopback only")
