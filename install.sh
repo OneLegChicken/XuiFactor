@@ -34,7 +34,9 @@ main() {
     if (( EUID != 0 )); then
         command -v sudo >/dev/null || die "Run as root or install sudo."
     fi
-    case ${1:-install} in
+    local action=${1:-install}
+    (( $# <= 1 )) || die "Expected one action: install, update or uninstall."
+    case $action in
         uninstall)
             local script=/usr/local/share/xui-factor/scripts/uninstall.sh
             [[ -f $script ]] || die "No XuiFactor uninstaller found at $script."
@@ -42,8 +44,11 @@ main() {
             configure_shortcut uninstall
             return
             ;;
+        update)
+            [[ -x /usr/local/bin/xui-factor ]] || die "Install XuiFactor before updating."
+            ;;
         install) ;;
-        *) die "Usage: bash install.sh [install|uninstall]" ;;
+        *) die "Usage: bash install.sh [install|update|uninstall]" ;;
     esac
 
     local tool arch digest version=v0.7.0
@@ -53,11 +58,11 @@ main() {
     case $(uname -m) in
         x86_64|amd64)
             arch=amd64
-            digest=b8c37f06c0c9a75e1fa09f3b12700daba0bc7c71b7743d6ead9f84483ec63d00
+            digest=ef4479963f500c8bc313d63b53505df677faa354174b8b97b09adb8ff14f8019
             ;;
         aarch64|arm64)
             arch=arm64
-            digest=a31e03bffee48704cb70372e9b824324b35da2378b2a1d3f7ba6cf1df6030551
+            digest=b193aa30d3c809cb083676b117682f93f95f22ece0cee00c30da8b493d38cf37
             ;;
         *) die "Supported Linux architectures are amd64 and arm64." ;;
     esac
@@ -67,10 +72,10 @@ main() {
     trap 'rm -rf -- "$tmp"' EXIT
     echo "Downloading XuiFactor $version for Linux $arch..."
     curl -fsSL --retry 3 -o "$tmp/package.tar.gz" \
-        "https://github.com/PdYrust/XuiFactor/releases/download/$version/$package.tar.gz"
+        "https://github.com/OneLegChicken/XuiFactor/releases/download/$version/$package.tar.gz"
     printf '%s  %s\n' "$digest" "$tmp/package.tar.gz" | sha256sum -c - || die "Archive verification failed."
     tar -xzf "$tmp/package.tar.gz" -C "$tmp"
-    as_root sh "$tmp/$package/scripts/install.sh"
+    as_root sh "$tmp/$package/scripts/$action.sh"
     configure_shortcut install
 }
 
