@@ -16,7 +16,7 @@
   <a href="https://t.me/PdYrust"><img alt="Telegram channel" src="https://img.shields.io/badge/Telegram-%40PdYrust-229ED9?logo=telegram&logoColor=white"></a>
 </p>
 
-> **Modified by OneLegChicken on 2026-12-23.** This [AGPLv3](LICENSE) fork of [PdYrust/XuiFactor](https://github.com/PdYrust/XuiFactor) changes traffic accounting, reconciliation and release checks. See the [fork source](https://github.com/OneLegChicken/XuiFactor) and [changelog](CHANGELOG.md). The quick installer below downloads upstream v0.7.0.
+> **Modified by OneLegChicken on 2026-12-23.** This [AGPLv3](LICENSE) fork of [PdYrust/XuiFactor](https://github.com/PdYrust/XuiFactor) changes traffic accounting, reconciliation and release checks. See the [fork source](https://github.com/OneLegChicken/XuiFactor) and [changelog](CHANGELOG.md). The quick installer uses this fork’s published v0.7.0 packages.
 
 XuiFactor applies temporary traffic factors to 3x-ui client counters as a sidecar. It does not modify 3x-ui source code. Rule metadata is stored in the same database using `xui_factor_*` metadata tables, whether the panel runs on its SQLite file or a PostgreSQL database.
 
@@ -35,19 +35,29 @@ For server operation workflows, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 Run in Bash on Linux (amd64 or arm64) with 3x-ui 3.x already installed. Use root or a user with sudo access. On a multi-server setup, run this only on the master.
 
 ```bash
-source <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) install
+xf_script=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/OneLegChicken/XuiFactor/2aa23defe2f347fba6945667834183fe7850a003/install.sh) && [[ -n $xf_script ]] && source <(printf '%s\n' "$xf_script") install && unset xf_script
 ```
 
-The [installer](install.sh) detects your CPU architecture, downloads the [upstream v0.7.0 release](https://github.com/PdYrust/XuiFactor/releases/tag/v0.7.0), verifies its SHA-256 checksum, and runs the packaged installer. It uses curl, tar, gzip and standard Linux utilities. No Git, Go or Make is required.
+The [installer](install.sh) detects your CPU architecture, downloads the [OneLegChicken v0.7.0 release](https://github.com/OneLegChicken/XuiFactor/releases/tag/v0.7.0), verifies its SHA-256 checksum, and runs the packaged installer. It uses curl, tar, gzip and standard Linux utilities. No Git, Go or Make is required.
 
 On systemd hosts, the service starts automatically. Run `factor --help` or `factor doctor` as root. For commands requiring sudo, use `sudo /usr/local/bin/xui-factor doctor` because sudo does not expand Bash aliases.
 
 Using `source` activates the `factor` alias in your current interactive Bash shell, even if it cached the system utility. The installer also adds a guarded alias to your `~/.bashrc` for future interactive Bash sessions that read it. Numeric calls like `factor 42` still use the system utility. If you installed an earlier version, run the one-line install again to enable the shortcut.
 
+### One-line update
+
+Back up your panel database first. This command installs the pinned fork release **v0.7.0** over an existing installation, preserves your configuration, and restarts the systemd service. Running it on v0.7.0 refreshes that version. Do not use it to downgrade a newer installation.
+
+```bash
+xf_script=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/OneLegChicken/XuiFactor/2aa23defe2f347fba6945667834183fe7850a003/install.sh) && [[ -n $xf_script ]] && source <(printf '%s\n' "$xf_script") update && unset xf_script
+```
+
+Check the installed build with `/usr/local/bin/xui-factor version`. For this release the commit is `b81688b`.
+
 ### One-line uninstall
 
 ```bash
-source <(curl -fsSL https://raw.githubusercontent.com/OneLegChicken/XuiFactor/main/install.sh) uninstall
+xf_script=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/OneLegChicken/XuiFactor/2aa23defe2f347fba6945667834183fe7850a003/install.sh) && [[ -n $xf_script ]] && source <(printf '%s\n' "$xf_script") uninstall && unset xf_script
 ```
 
 Run this as the same user who installed XuiFactor. It removes the managed shortcut from the current shell and `~/.bashrc`, and keeps your configuration, backups and 3x-ui database.

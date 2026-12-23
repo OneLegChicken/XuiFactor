@@ -1,0 +1,41 @@
+name: Published release lifecycle
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - install.sh
+      - scripts/*e2e.py
+      - .github/workflows/release-lifecycle.yml
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            digest: 1ec662ba9339c97e827e8f6ddf6f3487421203dc95151bb587f68399416bafd2
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            digest: 0c86dbb958849a92f0c80203267b74055cb1783066fba5570784ab30b82d10c3
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the official 3x-ui 3.12.0 distribution
+        run: |
+          curl -fsSL --retry 3 --max-time 150 -o panel.tgz https://github.com/MHSanaei/3x-ui/releases/download/v3.12.0/x-ui-linux-${{ matrix.arch }}.tar.gz
+          echo '${{ matrix.digest }}  panel.tgz' | sha256sum -c -
+          sudo install -m 600 panel.tgz /panel.tgz
+      - name: Run README commands with systemd and a private panel network
+        run: |
+          bash -n install.sh
+          sudo env XUI_DISPOSABLE_RUNNER=yes unshare --net bash -ec 'ip link set lo up; python3 -u scripts/release_e2e.py'

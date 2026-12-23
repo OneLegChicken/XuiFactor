@@ -2,6 +2,7 @@
 import http.server
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import secrets
@@ -15,7 +16,8 @@ import urllib.request
 import uuid
 
 ROOT = Path("/usr/local/x-ui")
-XRAY = ROOT / "bin/xray-linux-amd64"
+ARCH = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
+XRAY = ROOT / f"bin/xray-linux-{ARCH}"
 DB = Path("/etc/x-ui/x-ui.db")
 SHIM = Path("/var/lib/xui-factor/shim-bin")
 EMAIL = "fixture@example.test"
@@ -85,9 +87,11 @@ def transfer():
     return counters()
 
 
-def main():
-    if not Path("/.dockerenv").exists() or set(os.listdir("/sys/class/net")) != {"lo"}:
-        raise RuntimeError("This test requires a fresh Docker container with --network none")
+def main(release_check=None):
+    if set(os.listdir("/sys/class/net")) != {"lo"} or (
+        release_check is None and not Path("/.dockerenv").exists()
+    ):
+        raise RuntimeError("Use a fresh isolated test environment with loopback only")
     with tarfile.open("/panel.tgz") as archive:
         archive.extractall("/usr/local", filter="data")
     os.chdir(ROOT)
@@ -148,6 +152,15 @@ def main():
     client = sp.Popen([XRAY, "run", "-c", "/tmp/client.json"])
     wait_for("Xray client", lambda: listening(CLIENT))
     selector = ["--email", EMAIL, "--inbound-id", str(inbound["id"])]
+    if release_check is not None:
+        try:
+            release_check(selector, lambda: api(token, "inbounds/list"))
+        finally:
+            client.terminate()
+            panel.terminate()
+            client.wait(timeout=10)
+            panel.wait(timeout=20)
+        return
     factor("enable", *selector, "--factor", "2")
     baseline = counters()
     raw = transfer()
